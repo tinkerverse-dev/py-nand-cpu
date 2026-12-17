@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "py-nand-cpu"
+version = "1.0.0"
+description = "Bottom-up 8-bit microcode CPU constructed strictly from primitive NAND gates"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Valentinus Marvel" }]
+
+[project.scripts]
+py-nand-cpu = "nand_cpu.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
