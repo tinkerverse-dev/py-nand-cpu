@@ -3,14 +3,14 @@
 Coordinates Shared Data Bus, ALU, Microcode Control Unit, Registers, and Memory.
 """
 
-import struct
+from __future__ import annotations
+
 from typing import List, Optional
-from .gates import TristateBuffer
 from .alu import ALU8
 from .memory import Register8, ProgramCounter, Sram256
 from .control_unit import (
     ControlUnit, HLT, MI, RI, RO, IO, II, AI, AO,
-    EO, SU, BI, OI, CE, CO, J, FI, ALU_AND, ALU_OR
+    EO, SU, BI, OI, CE, CO, J, FI, ALU_AND, ALU_OR,
 )
 
 
@@ -150,6 +150,8 @@ class Cpu8Bit:
         Executes CPU until HLT or step limit reached.
         Returns number of micro-steps executed.
         """
+        if max_micro_steps < 0:
+            raise ValueError("max_micro_steps must be non-negative")
         steps = 0
         while steps < max_micro_steps and not self.is_halted:
             if not self.step():
@@ -175,7 +177,6 @@ class Cpu8Bit:
                     cw = cu.get_control_word(op, z, c)
                     addr = (flags << 7) | (op << 3) | t
                     offset = addr * 3
-                    # Pack 24-bit little endian
                     rom[offset] = cw & 0xFF
                     rom[offset + 1] = (cw >> 8) & 0xFF
                     rom[offset + 2] = (cw >> 16) & 0xFF

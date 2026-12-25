@@ -3,11 +3,13 @@ Two-Pass 8-Bit Assembly Compiler and Disassembler.
 Converts symbolic assembly instructions and labels to/from binary bytecode.
 """
 
+from __future__ import annotations
+
 from typing import Dict, List, Tuple
 from .control_unit import (
     OP_NOP, OP_LDA, OP_ADD, OP_SUB, OP_STA, OP_LDI,
     OP_JMP, OP_JZ, OP_JC, OP_JNZ, OP_JNC, OP_CMP,
-    OP_AND, OP_OR, OP_OUT, OP_HLT
+    OP_AND, OP_OR, OP_OUT, OP_HLT,
 )
 
 OPCODE_MAP: Dict[str, int] = {
@@ -30,6 +32,7 @@ OPCODE_MAP: Dict[str, int] = {
 }
 
 REVERSE_OPCODE_MAP: Dict[int, str] = {v: k for k, v in OPCODE_MAP.items()}
+ZERO_OPERAND_OPS = {"NOP", "OUT", "HLT"}
 
 
 def parse_int_literal(val_str: str) -> int:
@@ -40,6 +43,8 @@ def parse_int_literal(val_str: str) -> int:
     - Decimal: '42'
     """
     s = val_str.strip()
+    if not s:
+        raise ValueError("Empty integer literal")
     if s.startswith("$"):
         return int(s[1:], 16)
     elif s.startswith("%"):
@@ -47,10 +52,12 @@ def parse_int_literal(val_str: str) -> int:
     return int(s, 0)
 
 
-def assemble(source: str) -> bytes:
+def assemble(source: str, strict_bounds: bool = False) -> bytes:
     """
     Compiles assembly source text to machine bytecode.
     Supports comments starting with ';', label definitions, and DB/DATA directives.
+    When strict_bounds=True, rejects 4-bit instruction operands outside [0, 15]
+    and DB/DATA values outside [0, 255].
     """
     lines = source.splitlines()
     labels: Dict[str, int] = {}
@@ -66,6 +73,10 @@ def assemble(source: str) -> bytes:
         if ":" in code:
             lbl_part, rest = code.split(":", 1)
             label_name = lbl_part.strip()
+            if not label_name or not label_name.replace("_", "").isalnum():
+                raise ValueError(f"Invalid label name: {label_name!r}")
+            if label_name in labels:
+                raise ValueError(f"Duplicate label definition: {label_name!r}")
             labels[label_name] = current_addr
             code = rest.strip()
             if not code:
@@ -80,12 +91,16 @@ def assemble(source: str) -> bytes:
 
     # Pass 2: Bytecode Generation
     bytecode = bytearray()
-    for addr, tokens in cleaned_tokens:
+    for _addr, tokens in cleaned_tokens:
         mnemonic = tokens[0].upper()
 
         if mnemonic in ("DB", "DATA"):
+            if len(tokens) < 2:
+                raise ValueError(f"{mnemonic} directive requires an operand")
             val_str = tokens[1]
             val = labels[val_str] if val_str in labels else parse_int_literal(val_str)
+            if strict_bounds and not (0 <= val <= 0xFF):
+                raise ValueError(f"{mnemonic} operand out of 8-bit range [0, 255]: {val}")
             bytecode.append(val & 0xFF)
 
         elif mnemonic in OPCODE_MAP:
@@ -94,6 +109,12 @@ def assemble(source: str) -> bytes:
             if len(tokens) > 1:
                 arg = tokens[1]
                 operand = labels[arg] if arg in labels else parse_int_literal(arg)
+                if strict_bounds and not (0 <= operand <= 0x0F):
+                    raise ValueError(
+                        f"{mnemonic} operand {arg!r} ({operand}) exceeds 4-bit address/immediate range [0, 15]"
+                    )
+            elif mnemonic not in ZERO_OPERAND_OPS:
+                raise ValueError(f"Instruction {mnemonic} requires an operand")
 
             instruction_byte = ((op & 0x0F) << 4) | (operand & 0x0F)
             bytecode.append(instruction_byte)
@@ -113,7 +134,7 @@ def disassemble(binary: bytes) -> str:
         operand = b & 0x0F
         if op in REVERSE_OPCODE_MAP:
             mnemonic = REVERSE_OPCODE_MAP[op]
-            if mnemonic in ("NOP", "OUT", "HLT"):
+            if mnemonic in ZERO_OPERAND_OPS:
                 lines.append(mnemonic)
             else:
                 lines.append(f"{mnemonic} {operand}")

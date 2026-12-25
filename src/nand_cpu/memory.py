@@ -2,6 +2,8 @@
 Sequential Logic Elements: D-FlipFlop, Registers, Program Counter, and SRAM.
 """
 
+from __future__ import annotations
+
 from typing import Optional
 from .gates import TristateBuffer
 
@@ -89,6 +91,10 @@ class Sram256:
 
     def load_binary(self, binary: bytes, offset: int = 0) -> None:
         """Pre-populate memory buffer with program code or data."""
-        end = min(256, offset + len(binary))
-        self.memory[offset:end] = binary[:end - offset]
-
+        if offset < 0 or offset > 256:
+            raise ValueError(f"SRAM load offset out of range [0, 256]: {offset}")
+        if offset + len(binary) > 256:
+            raise ValueError(
+                f"Program of {len(binary)} bytes at offset {offset} exceeds 256-byte SRAM"
+            )
+        self.memory[offset : offset + len(binary)] = binary
