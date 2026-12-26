@@ -1,5 +1,8 @@
 # py-nand-cpu
 
+[![CI](https://github.com/tinkerverse-dev/py-nand-cpu/actions/workflows/ci.yml/badge.svg)](https://github.com/tinkerverse-dev/py-nand-cpu/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 An 8-bit stored-program microprocessor constructed bottom-up from primitive two-input NAND logic gates in pure Python using only the standard library.
 
 Every combinational and sequential block derives from `gate_nand`: `NOT`, `AND`, `OR`, `XOR`, multiplexers, half/full adders, an 8-bit ripple-carry ALU with `Z`/`C`/`N`/`V` flags, positive edge-triggered D flip-flops, 8-bit registers, 256-byte SRAM, a 6-T-state microcode control unit with 1,536-byte EEPROM matrix export, a 74LS47 7-segment decoder, and a two-pass assembler/disassembler.
